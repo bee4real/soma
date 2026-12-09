@@ -218,18 +218,24 @@ def humanize(text: str, voice: str | None = None) -> str:
                 out = brain.ask(part, system=system, temperature=0.7)["text"].strip()
         except brain.NoBrain:
             return part
-        return out if len(out) >= len(part) * 0.45 else part   # safety net: never lose content
+        if len(out) < len(part) * 0.45 or _cites(out) != _cites(part):
+            return part                      # safety net: never lose content or a source tag
+        return out
 
     if len(parts) == 1 or brain.local_first():
         done = [one(p) for p in parts]       # one laptop model can only do one thing at a time
     else:
         from concurrent.futures import ThreadPoolExecutor
-        with ThreadPoolExecutor(max_workers=min(4, len(parts))) as pool:
+        with ThreadPoolExecutor(max_workers=min(3, len(parts))) as pool:
             done = list(pool.map(one, parts))
     return "\n\n".join(done)
 
 
-def _sections(text: str, target: int = 220) -> list[str]:
+def _cites(text: str) -> list[str]:
+    return sorted(re.findall(r"\[[SW]\d+\]", text))
+
+
+def _sections(text: str, target: int = 450) -> list[str]:
     """Split Markdown into chunks of about `target` words at blank lines, keeping each heading with what follows."""
     blocks, chunks, cur, n = re.split(r"\n\s*\n", text.strip()), [], [], 0
     for b in blocks:

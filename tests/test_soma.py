@@ -320,7 +320,7 @@ def test_long_rewrite_is_split_and_keeps_order(monkeypatch):
         return {"text": prompt.replace("Para", "Line"), "sources": []}
     monkeypatch.setattr(brain, "ask", fake)
     monkeypatch.setattr(brain, "local_first", lambda: False)
-    text = "\n\n".join(f"## Part {i}\n\nPara {i} " + "word " * 120 for i in range(5))
+    text = "\n\n".join(f"## Part {i}\n\nPara {i} [S1] " + "word " * 240 for i in range(5))
     out = study.humanize(text)
     assert len(seen) >= 3 and all(seen)
     assert [l for l in out.splitlines() if l.startswith("##")] == [f"## Part {i}" for i in range(5)]
@@ -341,6 +341,6 @@ def test_quick_mode_turns_thinking_down_and_falls_back(monkeypatch):
     with brain.quick():
         out = brain._gemini({"gemini_key": "k"}, "x", "", [], False, False, [], None)
     assert out["text"] == "hi"
-    assert bodies[0]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "minimal"}
-    assert bodies[1]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "low"}
-    assert "thinkingConfig" not in bodies[2]["generationConfig"]
+    assert [b["generationConfig"].get("thinkingConfig") for b in bodies] == [
+        {"thinkingBudget": 0}, {"thinkingLevel": "minimal"}, {"thinkingLevel": "low"}, None]
+    assert brain._thinking("gemini-3-flash") == {}

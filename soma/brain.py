@@ -44,9 +44,13 @@ def quick():
         _mode.quick = old
 
 
+THINK_STEPS = [{"thinkingBudget": 0}, {"thinkingLevel": "minimal"}, {"thinkingLevel": "low"}, {}]
+_think_ok: dict[str, int] = {}     # model -> index in THINK_STEPS it last accepted
+
+
 def _thinking(model: str) -> dict:
-    # Gemini 2.x takes a token budget; Gemini 3 and later take a level.
-    return {"thinkingBudget": 0} if re.search(r"gemini-2\.", model) else {"thinkingLevel": "minimal"}
+    """The lowest thinking setting this model accepts (models differ; the answer is remembered)."""
+    return dict(THINK_STEPS[_think_ok.get(model, 0)])
 
 
 def mime_of(name: str, data: bytes = b"") -> str:
@@ -73,6 +77,8 @@ def ask(prompt: str, system: str = "", images: list[tuple[bytes, str]] | None = 
     order = ["ollama"] if s.get("offline_only") else [b for b in s.get("brain_order") or [] if b in BRAINS]
     if not order:
         order = ["gemini", "ollama", "openrouter"]
+    if getattr(_mode, "quick", False) and not local_first():
+        order = [b for b in order if b != "ollama"]   # a quick job must not fall back to the slow laptop model
     problems = []
     for name in order:
         try:
@@ -211,9 +217,11 @@ def _gemini(s, prompt, system, images, web, as_json, history, temperature) -> di
     found: list[dict] = list(pre_found)
     fast = getattr(_mode, "quick", False)
     for model in candidates:
-        if fast:
-            body.setdefault("generationConfig", {})["thinkingConfig"] = _thinking(model)
-        for _attempt in range(3):
+        gc = body.setdefault("generationConfig", {})
+        gc.pop("thinkingConfig", None)
+        if fast and _thinking(model):
+            gc["thinkingConfig"] = _thinking(model)
+        for _attempt in range(5):
             r = requests.post(f"{GEMINI_URL}/models/{model}:generateContent", headers={"x-goog-api-key": key},
                               json=body, timeout=TIMEOUT)
             last = r
@@ -224,12 +232,11 @@ def _gemini(s, prompt, system, images, web, as_json, history, temperature) -> di
                     waited += wait
                     continue
                 break
-            tc = (body.get("generationConfig") or {}).get("thinkingConfig")
-            if r.status_code == 400 and tc:
-                if tc.get("thinkingLevel") == "minimal":
-                    tc["thinkingLevel"] = "low"      # not every model has "minimal"
-                else:
-                    body["generationConfig"].pop("thinkingConfig")   # can't turn thinking down: ask normally
+            if r.status_code == 400 and "thinkingConfig" in gc:
+                _think_ok[model] = min(_think_ok.get(model, 0) + 1, len(THINK_STEPS) - 1)   # try the next setting
+                gc.pop("thinkingConfig")
+                if _thinking(model):
+                    gc["thinkingConfig"] = _thinking(model)
                 continue
             if r.status_code in BUSY and waited < 4:
                 time.sleep(2)
@@ -238,6 +245,8 @@ def _gemini(s, prompt, system, images, web, as_json, history, temperature) -> di
             break
         if last.status_code == 200:
             return _gemini_result(last.json(), model, web, found)
+        if fast and last.status_code == 429:
+            break                     # a quick job isn't worth spending the other models' allowance on
         if last.status_code in (400, 429) and web:
             _no_search_until = time.time() + 6 * 3600
             # Some models/keys can't use Google's search tool (often a 429): search ourselves and stay on Gemini.
