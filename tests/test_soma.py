@@ -344,3 +344,18 @@ def test_quick_mode_turns_thinking_down_and_falls_back(monkeypatch):
     assert [b["generationConfig"].get("thinkingConfig") for b in bodies] == [
         {"thinkingBudget": 0}, {"thinkingLevel": "minimal"}, {"thinkingLevel": "low"}, None]
     assert brain._thinking("gemini-3-flash") == {}
+
+
+def test_openrouter_backup_goes_before_laptop_model(home, monkeypatch):
+    from soma import brain, config
+    config.save({"openrouter_key": "k", "brain_order": ["gemini", "ollama", "openrouter"]})
+    called = []
+    def fake(name):
+        def f(*a):
+            called.append(name)
+            if name == "gemini":
+                raise brain.NoBrain("used up")
+            return {"text": "ok", "sources": []}
+        return f
+    monkeypatch.setattr(brain, "BRAINS", {n: fake(n) for n in ("gemini", "ollama", "openrouter")})
+    assert brain.ask("hi")["brain"] == "openrouter" and called == ["gemini", "openrouter"]

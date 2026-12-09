@@ -77,6 +77,12 @@ def ask(prompt: str, system: str = "", images: list[tuple[bytes, str]] | None = 
     order = ["ollama"] if s.get("offline_only") else [b for b in s.get("brain_order") or [] if b in BRAINS]
     if not order:
         order = ["gemini", "ollama", "openrouter"]
+    if (s.get("openrouter_key") or "").strip() and "openrouter" in order and "ollama" in order \
+            and order.index("ollama") < order.index("openrouter"):
+        order.remove("openrouter")       # a cloud backup is much faster than the laptop model: try it first
+        order.insert(order.index("ollama"), "openrouter")
+    if time.time() < _gemini_out_until and len(order) > 1 and "gemini" in order:
+        order = [b for b in order if b != "gemini"] + ["gemini"]   # Gemini's daily allowance is used up: go straight to the backups
     if getattr(_mode, "quick", False) and not local_first():
         order = [b for b in order if b != "ollama"]   # a quick job must not fall back to the slow laptop model
     problems = []
@@ -263,6 +269,8 @@ def _gemini(s, prompt, system, images, web, as_json, history, temperature) -> di
         if last.status_code in (401, 403):
             raise NoBrain("Google didn't accept this Gemini key")
     if last is not None and last.status_code == 429:
+        global _gemini_out_until
+        _gemini_out_until = time.time() + 20 * 60      # check again in 20 minutes
         raise NoBrain("Google's free allowance is used up for now (it resets daily)")
     raise NoBrain(f"Gemini didn't answer ({last.status_code if last is not None else 'no reply'})")
 
@@ -392,11 +400,21 @@ def _openrouter(s, prompt, system, images, web, as_json, history, temperature) -
     body = {"model": s.get("openrouter_model") or "openrouter/free", "messages": msgs}
     if temperature is not None:
         body["temperature"] = temperature
-    r = requests.post("https://openrouter.ai/api/v1/chat/completions", json=body, timeout=TIMEOUT,
-                      headers={"Authorization": f"Bearer {key}", "X-Title": "Soma study app"})
+    for attempt in range(3):              # free models are sometimes busy: wait a moment and try again
+        r = requests.post("https://openrouter.ai/api/v1/chat/completions", json=body, timeout=TIMEOUT,
+                          headers={"Authorization": f"Bearer {key}", "X-Title": "Soma study app"})
+        if r.status_code in (429, 502, 503) and attempt < 2:
+            time.sleep(3 * (attempt + 1))
+            continue
+        break
+    if r.status_code in (401, 403):
+        raise NoBrain("OpenRouter didn't accept this key")
     if r.status_code != 200:
         raise NoBrain(f"OpenRouter error {r.status_code}")
-    text = r.json()["choices"][0]["message"]["content"].strip()
+    choice = (r.json().get("choices") or [{}])[0]
+    text = ((choice.get("message") or {}).get("content") or "").strip()
+    if not text:
+        raise NoBrain("OpenRouter gave an empty answer")
     last_used["model"] = body["model"]
     return {"text": text, "sources": sources, "searched": bool(sources)}
 
@@ -404,6 +422,7 @@ def _openrouter(s, prompt, system, images, web, as_json, history, temperature) -
 # ------------------------------------------------------------------ helpers
 
 _no_search_until = 0.0
+_gemini_out_until = 0.0
 
 
 def _web_query(text: str) -> str:
