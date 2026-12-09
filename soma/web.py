@@ -47,12 +47,32 @@ def _ddg(query: str, n: int) -> list[dict]:
     return out
 
 
+STOP = set("a an the of to in on for and or but is are was were be been do does did why what how when where which who whom "
+           "whose can could should would will shall may might must it its this that these those with without by from as at "
+           "into about between explain describe discuss define state give list outline evaluate analyse analyze assess advise "
+           "compare briefly please your you i me my we our their there here not no".split())
+
+
+def _keywords(query: str, drop_names: bool = False) -> str:
+    words = [w for w in re.findall(r"[A-Za-z0-9'+-]+", query) if w.lower() not in STOP]
+    if drop_names:
+        words = [w for w in words if not w[:1].isupper()]
+    return " ".join(words[:8])
+
+
 def _wikipedia(query: str, n: int) -> list[dict]:
-    r = requests.get("https://en.wikipedia.org/w/api.php", headers=UA, timeout=TIMEOUT, params={
-        "action": "query", "list": "search", "srsearch": query, "format": "json", "srlimit": n})
-    r.raise_for_status()
-    return [{"title": s["title"], "url": "https://en.wikipedia.org/wiki/" + urllib.parse.quote(s["title"].replace(" ", "_")),
-             "snippet": _strip(s.get("snippet", ""))} for s in r.json().get("query", {}).get("search", [])]
+    """Wikipedia search works on keywords, not whole questions (a whole question returns unrelated pages)."""
+    for q in (_keywords(query), _keywords(query, drop_names=True), query):
+        if not q:
+            continue
+        r = requests.get("https://en.wikipedia.org/w/api.php", headers=UA, timeout=TIMEOUT, params={
+            "action": "query", "list": "search", "srsearch": q, "format": "json", "srlimit": n})
+        r.raise_for_status()
+        hits = r.json().get("query", {}).get("search", [])
+        if hits:
+            return [{"title": s["title"], "url": "https://en.wikipedia.org/wiki/" + urllib.parse.quote(s["title"].replace(" ", "_")),
+                     "snippet": _strip(s.get("snippet", ""))} for s in hits]
+    return []
 
 
 def _clean_url(href: str) -> str:
