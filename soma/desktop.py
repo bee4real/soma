@@ -161,7 +161,7 @@ def make_shortcut(link: Path, args: str) -> None:
           "$s.TargetPath=$env:SOMA_EXE;$s.Arguments=$env:SOMA_ARGS;$s.WorkingDirectory=$env:SOMA_DIR;"
           "$s.IconLocation=$env:SOMA_ICON;$s.Description='Soma study app';$s.Save()")
     env = dict(os.environ, SOMA_LNK=str(link), SOMA_EXE=_pythonw(), SOMA_ARGS=f'"{config.APP_DIR / "run.py"}" {args}'.strip(),
-               SOMA_DIR=str(config.APP_DIR), SOMA_ICON=str(ASSETS / "soma.ico"))
+               SOMA_DIR=str(config.APP_DIR), SOMA_ICON=str(ASSETS / "soma-aurora.ico"))
     subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
                    env=env, check=True, creationflags=NO_WINDOW)
 
