@@ -396,3 +396,16 @@ def test_exam_answers_skip_the_rewrite(fake_brain, monkeypatch):
     assert not called
     study.answer_question(cid, "Explain hashing.", use_web=False)
     assert called
+
+
+def test_local_first_follows_keys(monkeypatch):
+    from soma import brain, config
+    base = {"offline_only": False, "brain_order": ["gemini", "ollama", "openrouter"],
+            "gemini_key": "", "openrouter_key": "", "groq_key": ""}
+    def use(**kw):
+        monkeypatch.setattr(config, "load", lambda: {**base, **kw})
+    use(); assert brain.local_first() is True
+    use(gemini_key="k"); assert brain.local_first() is False
+    use(openrouter_key="k"); assert brain.local_first() is False
+    use(groq_key="k"); assert brain.local_first() is False
+    use(groq_key="k", offline_only=True); assert brain.local_first() is True

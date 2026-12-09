@@ -111,13 +111,11 @@ def local_first() -> bool:
     s = config.load()
     if s.get("offline_only"):
         return True
+    if (s.get("groq_key") or "").strip() or (s.get("openrouter_key") or "").strip():
+        return False                     # ask() tries these cloud brains before the laptop model
     for name in s.get("brain_order") or ["gemini", "ollama", "openrouter"]:
         if name == "gemini" and (s.get("gemini_key") or "").strip():
             return False
-        if name == "openrouter" and (s.get("openrouter_key") or "").strip():
-            return False
-    if (s.get("groq_key") or "").strip():
-        return False
         if name == "ollama":
             return True
     return True

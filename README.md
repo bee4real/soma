@@ -12,7 +12,7 @@ Soma runs on your own laptop. It keeps a tab for each course with your notes, sl
 
 After that you can delete the zip and the unzipped folder.
 
-**Moving your work to another laptop:** copy the `Documents\Soma` folder over (close Soma first), install Soma there, and paste the folder into `Documents`. Keys are per laptop, so paste them again in Settings.
+**Moving your work to another laptop:** copy the `Documents\Soma` folder over (close Soma first), install Soma there, and paste the folder into `Documents`. Your saved keys come along too (they are in that folder), so only do this between your own laptops.
 
 **Updating:** download the ZIP again, extract it and run *Install Soma* again. Your courses, progress and keys stay as they are.
 
