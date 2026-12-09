@@ -11,7 +11,9 @@ from __future__ import annotations
 import base64
 import json
 import re
+import threading
 import time
+from contextlib import contextmanager
 
 import requests
 
@@ -28,6 +30,23 @@ class NoBrain(Exception):
 
 _cache: dict = {"gemini_models": None, "gemini_key": None, "ollama": None, "ollama_t": 0}
 last_used = {"brain": "", "model": ""}
+_mode = threading.local()
+
+
+@contextmanager
+def quick():
+    """Inside this block, ask() favours speed: Gemini thinks as little as it can (for simple jobs like rewording)."""
+    old = getattr(_mode, "quick", False)
+    _mode.quick = True
+    try:
+        yield
+    finally:
+        _mode.quick = old
+
+
+def _thinking(model: str) -> dict:
+    # Gemini 2.x takes a token budget; Gemini 3 and later take a level.
+    return {"thinkingBudget": 0} if re.search(r"gemini-2\.", model) else {"thinkingLevel": "minimal"}
 
 
 def mime_of(name: str, data: bytes = b"") -> str:
@@ -190,8 +209,11 @@ def _gemini(s, prompt, system, images, web, as_json, history, temperature) -> di
     candidates = ([chosen] if chosen else []) + [m for m in flash if m != chosen]
     last, waited = None, 0.0
     found: list[dict] = list(pre_found)
+    fast = getattr(_mode, "quick", False)
     for model in candidates:
-        for _attempt in range(2):
+        if fast:
+            body.setdefault("generationConfig", {})["thinkingConfig"] = _thinking(model)
+        for _attempt in range(3):
             r = requests.post(f"{GEMINI_URL}/models/{model}:generateContent", headers={"x-goog-api-key": key},
                               json=body, timeout=TIMEOUT)
             last = r
@@ -202,6 +224,13 @@ def _gemini(s, prompt, system, images, web, as_json, history, temperature) -> di
                     waited += wait
                     continue
                 break
+            tc = (body.get("generationConfig") or {}).get("thinkingConfig")
+            if r.status_code == 400 and tc:
+                if tc.get("thinkingLevel") == "minimal":
+                    tc["thinkingLevel"] = "low"      # not every model has "minimal"
+                else:
+                    body["generationConfig"].pop("thinkingConfig")   # can't turn thinking down: ask normally
+                continue
             if r.status_code in BUSY and waited < 4:
                 time.sleep(2)
                 waited += 2

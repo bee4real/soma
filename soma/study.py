@@ -194,24 +194,55 @@ VOICES = {
 
 
 def humanize(text: str, voice: str | None = None) -> str:
-    """Rewrite an AI answer so it reads naturally, keeping every fact, number, formula and citation."""
-    if len(text.split()) > 600:   # long structured answers (case studies) are already plain; a rewrite doubles the wait
-        return text
+    """Rewrite an AI answer so it reads naturally, keeping every fact, number, formula and citation.
+
+    Long answers are split into sections that are rewritten at the same time, with the AI's thinking turned down,
+    so a long case-study answer takes about as long as a short one."""
     voice = voice or config.get("voice") or "simple"
     style = VOICES.get(voice, VOICES["simple"])
     system = ("You are an editor. Rewrite the text so it sounds natural and human, in " + style + ". "
               "Vary sentence length, cut stock AI phrases (\"delve\", \"it's important to note\", \"in conclusion\", "
               "\"crucial\", \"furthermore\"), avoid em dashes, and drop needless hedging. "
-              "Keep every fact, number, formula, code block, list structure and citation marker like [S1] or [W2] exactly. "
+              "Keep every fact, number, formula, code block, list structure, heading and citation marker like [S1] or [W2] exactly. "
               "Do not add new facts. Keep Markdown formatting. Output only the rewritten text.")
-    try:
-        out = brain.ask(text, system=system, temperature=0.7)["text"].strip()
-    except brain.NoBrain:
-        return text
-    # Safety net: if the rewrite lost most of the content, keep the original.
-    if len(out) < len(text) * 0.45:
-        return text
-    return out
+    parts = _sections(text)
+    if len(parts) > 1:
+        system += (" The text is one section of a longer answer: rewrite only this section, and don't add an "
+                   "introduction, a summary or a closing line.")
+
+    def one(part: str) -> str:
+        if not re.search(r"[A-Za-z]{3}", part) or part.lstrip().startswith("```"):
+            return part                      # headings alone, code and tables of numbers stay as they are
+        try:
+            with brain.quick():
+                out = brain.ask(part, system=system, temperature=0.7)["text"].strip()
+        except brain.NoBrain:
+            return part
+        return out if len(out) >= len(part) * 0.45 else part   # safety net: never lose content
+
+    if len(parts) == 1 or brain.local_first():
+        done = [one(p) for p in parts]       # one laptop model can only do one thing at a time
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(4, len(parts))) as pool:
+            done = list(pool.map(one, parts))
+    return "\n\n".join(done)
+
+
+def _sections(text: str, target: int = 220) -> list[str]:
+    """Split Markdown into chunks of about `target` words at blank lines, keeping each heading with what follows."""
+    blocks, chunks, cur, n = re.split(r"\n\s*\n", text.strip()), [], [], 0
+    for b in blocks:
+        w = len(b.split())
+        heading = b.lstrip().startswith("#") or re.match(r"\*\*[^*]{1,80}\*\*\s*$", b.strip())
+        if cur and (n + w > target or (heading and n > target * 0.4)):
+            chunks.append("\n\n".join(cur))
+            cur, n = [], 0
+        cur.append(b)
+        n += w
+    if cur:
+        chunks.append("\n\n".join(cur))
+    return chunks
 
 
 # ------------------------------------------------------------------ quizzes

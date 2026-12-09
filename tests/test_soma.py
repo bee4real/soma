@@ -310,3 +310,37 @@ def test_token_survives_restart(home):
     from soma import server
     a = server._stable_token()
     assert a == server._stable_token() and len(a) >= 24
+
+
+def test_long_rewrite_is_split_and_keeps_order(monkeypatch):
+    from soma import brain
+    seen = []
+    def fake(prompt, system="", **kw):
+        seen.append(getattr(brain._mode, "quick", False))
+        return {"text": prompt.replace("Para", "Line"), "sources": []}
+    monkeypatch.setattr(brain, "ask", fake)
+    monkeypatch.setattr(brain, "local_first", lambda: False)
+    text = "\n\n".join(f"## Part {i}\n\nPara {i} " + "word " * 120 for i in range(5))
+    out = study.humanize(text)
+    assert len(seen) >= 3 and all(seen)
+    assert [l for l in out.splitlines() if l.startswith("##")] == [f"## Part {i}" for i in range(5)]
+    assert "Para" not in out
+
+
+def test_quick_mode_turns_thinking_down_and_falls_back(monkeypatch):
+    from soma import brain
+    bodies = []
+    class R:
+        def __init__(self, code): self.status_code, self.text = code, ""
+        def json(self): return {"candidates": [{"content": {"parts": [{"text": "hi"}]}}]}
+    def post(url, headers=None, json=None, timeout=None):
+        bodies.append(__import__("copy").deepcopy(json))
+        return R(400 if "thinkingConfig" in (json.get("generationConfig") or {}) else 200)
+    monkeypatch.setattr(brain.requests, "post", post)
+    monkeypatch.setattr(brain, "_gemini_models", lambda key: ["gemini-3-flash"])
+    with brain.quick():
+        out = brain._gemini({"gemini_key": "k"}, "x", "", [], False, False, [], None)
+    assert out["text"] == "hi"
+    assert bodies[0]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "minimal"}
+    assert bodies[1]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "low"}
+    assert "thinkingConfig" not in bodies[2]["generationConfig"]
