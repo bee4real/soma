@@ -123,7 +123,7 @@ if ($LASTEXITCODE -ne 0) { Fail "Some parts didn't install properly. Run Install
 # 5. Shortcuts: desktop, Start menu, uninstall entry
 $PyW = Join-Path $Venv "Scripts\pythonw.exe"
 $Run = Join-Path $Dest "run.py"
-$Icon = Join-Path $Dest "soma\ui\soma.ico"
+$Icon = Join-Path $Dest "soma\ui\soma-aurora.ico"
 $Shell = New-Object -ComObject WScript.Shell
 function Make-Link($path, $target, $arguments, $desc) {
   $s = $Shell.CreateShortcut($path)

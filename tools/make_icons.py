@@ -79,5 +79,6 @@ for name, f in (("bubble.png", frames[0]), ("bubble_hover.png", frames[1])):
     bg.convert("RGB").save(UI / name)
 icon = orb(256, shadow=False, icon=True)
 icon.save(UI / "soma.png")
-icon.save(UI / "soma.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+for ico in ("soma.ico", "soma-aurora.ico"):   # new file name so Windows doesn't keep showing a cached old icon
+    icon.save(UI / ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 print("ok")
