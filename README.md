@@ -4,11 +4,17 @@ Soma runs on your own laptop. It keeps a tab for each course with your notes, sl
 
 ## Download and install (any Windows 10 or 11 laptop)
 
-1. On the new laptop, go to https://github.com/bee4real/soma and sign in (the repository is private). Click the green **Code** button → **Download ZIP**. (No GitHub on that laptop? Copy the zip over on a USB stick or from OneDrive.)
+1. Go to https://github.com/bee4real/soma (no GitHub account needed). Click the green **Code** button near the top right → **Download ZIP**. A file called `soma-main.zip` lands in your Downloads folder.
 2. Right-click the zip (`soma-main.zip`) in Downloads → **Extract All…** → **Extract**.
 3. Open the extracted folder (and the **soma-main** folder inside it, if there is one) until you see **Install Soma**, then double-click it. If Windows shows "Windows protected your PC", click *More info* → *Run anyway* (this happens with any app that isn't from the Microsoft Store).
 4. Wait 1 to 3 minutes. The installer sets up Python for you if the laptop doesn't have it, puts a **Soma** icon on the desktop and in the Start menu, and opens Soma.
-5. Add at least one free AI key: click the gear (top right) → **AI brain (free)** → paste the key → **Save**. See "The AI brain" below for where to get each key.
+5. Get a free AI key. Soma comes with no keys, so everyone uses their own. The quickest is Groq:
+   1. Go to https://console.groq.com/keys and sign in (Google sign-in works).
+   2. Click **Create API Key**, type any name (for example `Soma`), and click **Submit**.
+   3. Click **Copy** next to the key. Keep it private, like a password.
+6. Paste the key into Soma: click the **gear** in the top right of the Soma window, scroll to **AI brain (free)**, open **Fastest answers: Groq key (free)** if it is closed, click in the key box, press **Ctrl+V**, then click **Save**. That's it: ask Soma anything.
+
+Want backups for when Groq hits its daily limit, or to send Soma photos of questions? Add a Gemini or OpenRouter key the same way (see "The AI brain" below).
 
 After that you can delete the zip and the unzipped folder.
 
