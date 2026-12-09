@@ -369,3 +369,30 @@ def test_exam_answer_layout_and_marks(fake_brain):
     fake_brain.calls.clear()
     study.answer_question(cid, "Explain chain of custody.", use_web=False)
     assert "model exam answer" not in fake_brain.calls[0]["system"]
+
+
+def test_groq_goes_first_for_text_but_not_photos(home, monkeypatch):
+    from soma import brain, config
+    config.save({"groq_key": "g", "gemini_key": "k"})
+    called = []
+    def fake(name):
+        def f(*a):
+            called.append(name)
+            return {"text": "ok", "sources": []}
+        return f
+    monkeypatch.setattr(brain, "BRAINS", {n: fake(n) for n in ("gemini", "ollama", "openrouter", "groq")})
+    assert brain.ask("hi")["brain"] == "groq"
+    assert brain.ask("hi", images=[(b"x", "image/png")])["brain"] == "gemini"
+    assert config.public()["groq_key"].startswith("•")
+
+
+def test_exam_answers_skip_the_rewrite(fake_brain, monkeypatch):
+    from soma import config
+    called = []
+    monkeypatch.setattr(study, "humanize", lambda t, v=None: called.append(1) or t)
+    config.save({"humanize": True})
+    cid = make_course("Forensics")
+    study.answer_question(cid, "Explain hashing.", use_web=False, exam=True, marks=5)
+    assert not called
+    study.answer_question(cid, "Explain hashing.", use_web=False)
+    assert called

@@ -77,7 +77,7 @@ def get_settings(h, m, body):
 @route("POST", r"/api/settings")
 def set_settings(h, m, body):
     changes = dict(body)
-    for k in ("gemini_key", "openrouter_key"):
+    for k in ("gemini_key", "openrouter_key", "groq_key"):
         if k in changes and str(changes[k]).startswith("•"):
             changes.pop(k)                       # masked value sent back unchanged
         elif k in changes:
@@ -88,6 +88,7 @@ def set_settings(h, m, body):
     if ("hotkey_open" in changes or "hotkey_quick" in changes) and hooks.get("hotkeys"):
         hooks["hotkeys"]()
     brain._cache["gemini_models"] = None
+    brain._cache["groq_model"] = None
     return {"settings": dict(config.public(), local_first=brain.local_first())}
 
 

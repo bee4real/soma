@@ -12,7 +12,7 @@ import requests
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Soma-study-app/1.0",
       "Accept-Language": "en"}
-TIMEOUT = 15
+TIMEOUT = 8
 
 
 def search(query: str, n: int = 6) -> list[dict]:
@@ -114,15 +114,17 @@ def fetch_text(url: str, max_chars: int = 60000) -> tuple[str, str]:
 
 def research(query: str, pages: int = 3, chars_each: int = 4000) -> list[dict]:
     """Search, then read the top pages. Returns [{title, url, text}]."""
-    out = []
-    for res in search(query, 6):
-        if len(out) >= pages:
-            break
+    from concurrent.futures import ThreadPoolExecutor
+
+    def read(res: dict) -> dict | None:
         try:
             title, text = fetch_text(res["url"], chars_each * 3)
             text = text[:chars_each]
         except Exception:  # noqa: BLE001 - blocked or slow page: use its snippet
             title, text = res["title"], res["snippet"]
-        if text.strip():
-            out.append({"title": res["title"] or title, "url": res["url"], "text": text})
-    return out
+        return {"title": res["title"] or title, "url": res["url"], "text": text} if text.strip() else None
+
+    results = search(query, 6)[:pages + 1]
+    with ThreadPoolExecutor(max_workers=max(1, len(results))) as pool:   # read the pages at the same time
+        got = [x for x in pool.map(read, results) if x]
+    return got[:pages]

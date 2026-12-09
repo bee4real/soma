@@ -156,7 +156,8 @@ def answer_question(cid: int, question: str, use_web: bool = True, images: list[
     prompt += "QUESTION: " + question
     out = brain.ask(prompt, system=system, images=images, web=use_web, temperature=0.3)
     raw = clean_cites(out["text"], _used(passages), len(out.get("sources", [])))
-    final = humanize(raw, "exam" if exam else voice) if config.get("humanize") else raw
+    # Exam answers are already written in formal exam prose, so they skip the extra rewording pass (much faster).
+    final = humanize(raw, voice) if (config.get("humanize") and not exam) else raw
     srcs = _sources(final + raw, passages, out.get("sources", []))
     db.run("INSERT INTO messages(course_id,role,text,created,thread) VALUES(?,?,?,?,?)",
            (cid, "user", question + (" [photo attached]" if images else ""), db.now(), "answer"))

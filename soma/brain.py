@@ -77,6 +77,8 @@ def ask(prompt: str, system: str = "", images: list[tuple[bytes, str]] | None = 
     order = ["ollama"] if s.get("offline_only") else [b for b in s.get("brain_order") or [] if b in BRAINS]
     if not order:
         order = ["gemini", "ollama", "openrouter"]
+    if (s.get("groq_key") or "").strip() and not s.get("offline_only") and not images:
+        order = ["groq"] + [b for b in order if b != "groq"]   # Groq is by far the fastest: use it first for text
     if (s.get("openrouter_key") or "").strip() and "openrouter" in order and "ollama" in order \
             and order.index("ollama") < order.index("openrouter"):
         order.remove("openrouter")       # a cloud backup is much faster than the laptop model: try it first
@@ -114,6 +116,8 @@ def local_first() -> bool:
             return False
         if name == "openrouter" and (s.get("openrouter_key") or "").strip():
             return False
+    if (s.get("groq_key") or "").strip():
+        return False
         if name == "ollama":
             return True
     return True
@@ -460,5 +464,74 @@ def _net_msg(e: Exception) -> str:
     return str(e)[:120]
 
 
-BRAINS = {"gemini": _gemini, "ollama": _ollama, "openrouter": _openrouter}
-LABELS = {"gemini": "Gemini", "ollama": "Ollama", "openrouter": "OpenRouter"}
+GROQ_URL = "https://api.groq.com/openai/v1"
+GROQ_PREFER = ("openai/gpt-oss-120b", "llama-3.3-70b-versatile", "meta-llama/llama-4-maverick", "qwen/qwen3-32b",
+               "meta-llama/llama-4-scout", "openai/gpt-oss-20b", "llama-3.1-8b-instant")
+
+
+def _groq_model(key: str) -> str:
+    if _cache.get("groq_model"):
+        return _cache["groq_model"]
+    try:
+        r = requests.get(f"{GROQ_URL}/models", headers={"Authorization": f"Bearer {key}"}, timeout=15)
+        ids = [m["id"] for m in r.json().get("data", []) if m.get("active", True)] if r.status_code == 200 else []
+    except (requests.RequestException, ValueError):
+        ids = []
+    if not ids:
+        return "llama-3.3-70b-versatile"
+    pick = next((p for p in GROQ_PREFER if p in ids), None) or next(
+        (i for i in ids if not re.search(r"whisper|tts|guard|embed|vision|audio|orpheus|prompt", i)), ids[0])
+    _cache["groq_model"] = pick
+    return pick
+
+
+def _groq(s, prompt, system, images, web, as_json, history, temperature) -> dict:
+    """Groq: free and very fast (hundreds of words a second). Text only here; photos go to the other brains."""
+    key = (s.get("groq_key") or "").strip()
+    if not key:
+        raise NoBrain("no key added")
+    if images:
+        raise NoBrain("photos go to another AI")
+    sources = []
+    if web:
+        prompt, sources = _with_web(prompt)
+    msgs = ([{"role": "system", "content": system}] if system else [])
+    msgs += [{"role": h["role"], "content": h["text"]} for h in history if h.get("text")]
+    msgs.append({"role": "user", "content": prompt})
+    model = (s.get("groq_model") or "").strip() or _groq_model(key)
+    body = {"model": model, "messages": msgs, "max_tokens": 4096}
+    if temperature is not None:
+        body["temperature"] = temperature
+    if as_json:
+        body["response_format"] = {"type": "json_object"}
+    if "gpt-oss" in model:
+        body["reasoning_effort"] = "low" if getattr(_mode, "quick", False) else "medium"
+    for attempt in range(2):
+        r = requests.post(f"{GROQ_URL}/chat/completions", json=body, timeout=90,
+                          headers={"Authorization": f"Bearer {key}"})
+        if r.status_code == 429 and attempt == 0 and (_retry_after(r) or 99) <= 8:
+            time.sleep((_retry_after(r) or 2) + 0.5)
+            continue
+        if r.status_code == 400 and attempt == 0 and ("reasoning_effort" in body or "response_format" in body):
+            body.pop("reasoning_effort", None)
+            body.pop("response_format", None)
+            continue
+        break
+    if r.status_code in (401, 403):
+        raise NoBrain("Groq didn't accept this key")
+    if r.status_code == 429:
+        raise NoBrain("Groq's free per-minute limit is reached; try again in a minute")
+    if r.status_code == 404:
+        _cache["groq_model"] = None
+    if r.status_code != 200:
+        raise NoBrain(f"Groq error {r.status_code}")
+    choice = (r.json().get("choices") or [{}])[0]
+    text = ((choice.get("message") or {}).get("content") or "").strip()
+    if not text:
+        raise NoBrain("Groq gave an empty answer")
+    last_used["model"] = model
+    return {"text": text, "sources": sources, "searched": bool(sources)}
+
+
+BRAINS = {"gemini": _gemini, "ollama": _ollama, "openrouter": _openrouter, "groq": _groq}
+LABELS = {"gemini": "Gemini", "ollama": "Ollama", "openrouter": "OpenRouter", "groq": "Groq"}

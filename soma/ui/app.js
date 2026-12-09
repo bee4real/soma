@@ -141,8 +141,8 @@ async function renderHome() {
   const st = state.settings || (await api("/api/settings")).settings;
   state.settings = st;
   let status = null;
-  if (!st.gemini_key_set && !st.openrouter_key_set) { try { status = await api("/api/status"); } catch (e) { } }
-  const needBrain = !st.gemini_key_set && !st.openrouter_key_set && !(status && status.ollama && status.ollama.running);
+  if (!st.gemini_key_set && !st.openrouter_key_set && !st.groq_key_set) { try { status = await api("/api/status"); } catch (e) { } }
+  const needBrain = !st.gemini_key_set && !st.openrouter_key_set && !st.groq_key_set && !(status && status.ollama && status.ollama.running);
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   $("#main").innerHTML = `<div class="page"><div class="page-narrow stack">
@@ -703,6 +703,7 @@ async function renderSettings() {
       <div id="gMsg" class="small" style="margin-top:8px"></div>
       <div class="set-row" style="margin-top:8px"><div class="lbl"><b>Ollama (offline backup)</b><small id="oStatus">Checking…</small></div></div>
       <div class="set-row"><div class="lbl"><b>Offline only</b><small>Use only Ollama on this laptop. Nothing leaves your computer, but answers are slower and there's no web search.</small></div><label class="switch"><input type="checkbox" id="sOffline" ${s.offline_only ? "checked" : ""}><span class="track"></span></label></div>
+      <details style="margin-top:8px" ${s.groq_key_set ? "" : "open"}><summary class="muted small" style="cursor:pointer">Fastest answers: Groq key (free)</summary><div class="muted small" style="margin-top:6px">Groq writes answers in seconds. Get a free key at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>, then paste it here.</div><div class="row" style="margin-top:8px"><input type="password" id="gqKey" class="grow" placeholder="${s.groq_key_set ? "Saved " + esc(s.groq_key) : "Groq key"}"><button class="btn" id="gqSave">Save</button></div></details>
       <details style="margin-top:8px"><summary class="muted small" style="cursor:pointer">Optional: OpenRouter key</summary><div class="row" style="margin-top:8px"><input type="password" id="orKey" class="grow" placeholder="${s.openrouter_key_set ? "Saved " + esc(s.openrouter_key) : "OpenRouter key (has free models)"}"><button class="btn" id="orSave">Save</button></div></details>
     </div>
     <div class="card set-section"><h2>Answers</h2>
@@ -726,6 +727,7 @@ async function renderSettings() {
   $("#gTest").onclick = async () => { $("#gMsg").innerHTML = spinner("Testing"); try { const r = await api("/api/test-gemini", { key: $("#gKey").value }); $("#gMsg").innerHTML = `<span class="ok-dot"></span>Works! Soma will use <b>${esc(r.model)}</b>.`; } catch (e) { $("#gMsg").innerHTML = `<span class="ok-dot off"></span>${esc(e.message)}`; } };
   $("#gSave").onclick = async () => { const k = $("#gKey").value.trim(); if (!k) return toast("Paste the key first.", true); await save({ gemini_key: k }); $("#gTest").click(); $("#gKey").value = ""; };
   $("#orSave").onclick = () => save({ openrouter_key: $("#orKey").value.trim() });
+  $("#gqSave").onclick = () => save({ groq_key: $("#gqKey").value.trim() });
   $("#sOffline").onchange = e => save({ offline_only: e.target.checked });
   $("#sHuman").onchange = e => save({ humanize: e.target.checked });
   $("#sVoice").onchange = e => save({ voice: e.target.value });

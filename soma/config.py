@@ -45,6 +45,8 @@ DEFAULTS = {
     "ollama_model": "",            # blank = pick an installed model automatically
     "openrouter_key": "",          # optional
     "openrouter_model": "openrouter/free",
+    "groq_key": "",                # optional: very fast free answers
+    "groq_model": "",              # empty = pick the best available automatically
     "brain_order": ["gemini", "ollama", "openrouter"],
     "offline_only": False,         # True = only Ollama, nothing leaves the laptop
     "humanize": True,              # rewrite answers in natural wording
@@ -95,7 +97,7 @@ def get(key: str):
 def public() -> dict:
     """Settings for the screen: keys are masked."""
     s = load()
-    for k in ("gemini_key", "openrouter_key"):
+    for k in ("gemini_key", "openrouter_key", "groq_key"):
         v = s.get(k) or ""
         s[k + "_set"] = bool(v)
         s[k] = ("•" * 8 + v[-4:]) if v else ""
