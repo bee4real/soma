@@ -4,8 +4,8 @@ Soma runs on your own laptop. It keeps a tab for each course with your notes, sl
 
 ## Download and install (any Windows 10 or 11 laptop)
 
-1. Sign in to GitHub, open this repository, and click **Releases** on the right. Under the newest version, click **Soma-<version>.zip** to download it. (No GitHub on that laptop? Copy the zip over on a USB stick or from OneDrive.)
-2. Right-click the zip in Downloads → **Extract All…** → **Extract**.
+1. On the new laptop, go to https://github.com/bee4real/soma and sign in (the repository is private). Click the green **Code** button → **Download ZIP**. (No GitHub on that laptop? Copy the zip over on a USB stick or from OneDrive.)
+2. Right-click the zip (`soma-main.zip`) in Downloads → **Extract All…** → **Extract**.
 3. In the new folder, double-click **Install Soma**. If Windows shows "Windows protected your PC", click *More info* → *Run anyway* (this happens with any app that isn't from the Microsoft Store).
 4. Wait 1 to 3 minutes. The installer sets up Python for you if the laptop doesn't have it, puts a **Soma** icon on the desktop and in the Start menu, and opens Soma.
 5. Add at least one free AI key: click the gear (top right) → **AI brain (free)** → paste the key → **Save**. See "The AI brain" below for where to get each key.
@@ -14,7 +14,7 @@ After that you can delete the zip and the unzipped folder.
 
 **Moving your work to another laptop:** copy the `Documents\Soma` folder over (close Soma first), install Soma there, and paste the folder into `Documents`. Keys are per laptop, so paste them again in Settings.
 
-**Updating:** download and extract the new version and run *Install Soma* again. Your courses, progress and keys stay as they are.
+**Updating:** download the ZIP again, extract it and run *Install Soma* again. Your courses, progress and keys stay as they are.
 
 **Uninstalling:** go to *Settings → Apps → Soma → Uninstall*, or run *Uninstall Soma*. It asks before deleting your study data.
 
