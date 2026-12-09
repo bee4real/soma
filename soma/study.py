@@ -183,7 +183,8 @@ def exam_guide(marks: int = 0) -> str:
             "points on both sides and a judgement. "
             "3) A brief conclusion that answers the question directly. "
             + size +
-            "Write in formal, third-person exam prose, not chatty. No 'Key point' line, no questions back to the student. ")
+            "Write in formal, third-person exam prose, not chatty. Start straight with the introduction: no title line such as "
+            "'Answer'. No 'Key point' line, no questions back to the student. ")
 
 
 CASE_GUIDE = (
