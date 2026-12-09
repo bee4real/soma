@@ -294,3 +294,13 @@ def test_server_reports_missing_brain(srv):
     cid = call(srv, "/api/courses", {"name": "X"})[1]["id"]
     code, r = call(srv, f"/api/courses/{cid}/chat", {"text": "hi"})
     assert code == 503 and r["no_brain"]
+
+
+def test_grouped_citations_are_split_and_checked():
+    assert study.clean_cites("a [S1, S2] b [S1; W3]", 2, 1) == "a [S1][S2] b [S1]"
+
+
+def test_case_study_web_query_uses_the_question():
+    from soma import brain
+    q = brain._web_query("Bakery Ltd makes bread. " * 30 + "Advise the owner whether to accept the order. (10 marks)")
+    assert q.startswith("Advise the owner") and "marks" not in q and len(q) <= 200

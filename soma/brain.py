@@ -183,6 +183,7 @@ def _gemini(s, prompt, system, images, web, as_json, history, temperature) -> di
     flash = [m for m in models if "flash" in m][:4] or models[:3]
     candidates = ([chosen] if chosen else []) + [m for m in flash if m != chosen]
     last, waited = None, 0.0
+    found: list[dict] = []
     for model in candidates:
         for _attempt in range(2):
             r = requests.post(f"{GEMINI_URL}/models/{model}:generateContent", headers={"x-goog-api-key": key},
@@ -190,7 +191,7 @@ def _gemini(s, prompt, system, images, web, as_json, history, temperature) -> di
             last = r
             if r.status_code == 429:
                 wait = _retry_after(r)
-                if wait and waited + wait <= 20 and "per day" not in r.text.lower():
+                if wait and not web and waited + wait <= 20 and "per day" not in r.text.lower():
                     time.sleep(wait + 0.5)
                     waited += wait
                     continue
@@ -201,15 +202,18 @@ def _gemini(s, prompt, system, images, web, as_json, history, temperature) -> di
                 continue
             break
         if last.status_code == 200:
-            return _gemini_result(last.json(), model, web)
-        if last.status_code in (400,) and web:
-            # Some models can't search: try without the search tool rather than fail.
+            return _gemini_result(last.json(), model, web, found)
+        if last.status_code in (400, 429) and web:
+            # Some models/keys can't use Google's search tool (often a 429): search ourselves and stay on Gemini.
             body.pop("tools", None)
             web = False
+            parts[0]["text"], found = _with_web(prompt)
+            if as_json:
+                body.setdefault("generationConfig", {})["responseMimeType"] = "application/json"
             r = requests.post(f"{GEMINI_URL}/models/{model}:generateContent", headers={"x-goog-api-key": key},
                               json=body, timeout=TIMEOUT)
             if r.status_code == 200:
-                return _gemini_result(r.json(), model, False)
+                return _gemini_result(r.json(), model, False, found)
             last = r
         if last.status_code in (401, 403):
             raise NoBrain("Google didn't accept this Gemini key")
@@ -218,7 +222,7 @@ def _gemini(s, prompt, system, images, web, as_json, history, temperature) -> di
     raise NoBrain(f"Gemini didn't answer ({last.status_code if last is not None else 'no reply'})")
 
 
-def _gemini_result(data: dict, model: str, web: bool) -> dict:
+def _gemini_result(data: dict, model: str, web: bool, found: list[dict] | None = None) -> dict:
     cands = data.get("candidates") or []
     if not cands:
         reason = (data.get("promptFeedback") or {}).get("blockReason", "no answer")
@@ -232,8 +236,9 @@ def _gemini_result(data: dict, model: str, web: bool) -> dict:
         w = c.get("web") or {}
         if w.get("uri") and all(x["url"] != w["uri"] for x in sources):
             sources.append({"title": w.get("title") or w["uri"], "url": w["uri"]})
+    sources = sources or list(found or [])
     last_used["model"] = model
-    return {"text": text, "sources": sources, "searched": web}
+    return {"text": text, "sources": sources, "searched": web or bool(found)}
 
 
 def _retry_after(r) -> float:
@@ -353,10 +358,22 @@ def _openrouter(s, prompt, system, images, web, as_json, history, temperature) -
 
 # ------------------------------------------------------------------ helpers
 
+def _web_query(text: str) -> str:
+    """A short search query. For long pasted case studies, search with the actual question, usually at the end."""
+    text = " ".join(text.split())
+    if len(text) <= 200:
+        return text
+    sentences = re.split(r"(?<=[.?!])\s+", text)
+    asks = [x for x in sentences if "?" in x or re.match(r"(?i)(advise|discuss|explain|evaluate|analy[sz]e|recommend|assess)\b", x)]
+    q = " ".join((asks or sentences)[-2:])
+    q = re.sub(r"\(\s*\d+\s*marks?\s*\)", "", q, flags=re.I).strip()
+    return q[:200]
+
+
 def _with_web(prompt: str) -> tuple[str, list[dict]]:
     """For brains that can't search: look it up ourselves and add the pages to the prompt."""
     from . import web as webmod
-    query = prompt.split("QUESTION:", 1)[-1].strip().splitlines()[0][:200] if "QUESTION:" in prompt else prompt[:200]
+    query = _web_query(prompt.split("QUESTION:", 1)[-1] if "QUESTION:" in prompt else prompt)
     try:
         pages = webmod.research(query, pages=2, chars_each=1500)
     except Exception:  # noqa: BLE001
