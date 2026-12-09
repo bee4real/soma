@@ -123,6 +123,16 @@ def test_local_brain_is_lighter(fake_brain):
     assert all(len(c["prompt"]) < 12000 for c in fake_brain.calls)
 
 
+def test_case_studies_get_structured_prompt(fake_brain):
+    cid = make_course("BUS 2010")
+    library.add_file(cid, "law.txt", b"Offer and acceptance form a contract. Carlill v Carbolic Smoke Ball Co.", background=False)
+    case = ("Read the following case study. " + "Jane runs a shop and placed an advert offering a reward. " * 15 +
+            "Advise Jane on whether a contract was formed. (10 marks)")
+    assert study.is_case_study(case) and not study.is_case_study("What is an offer?")
+    study.answer_question(cid, case, use_web=False)
+    assert "IRAC" in fake_brain.calls[0]["system"] and "own heading" in fake_brain.calls[0]["system"]
+
+
 def test_made_up_citations_are_removed():
     t = "Fact [S1]. Other [S7]. Web [W1] and [W3]."
     assert study.clean_cites(t, 2, 1) == "Fact [S1]. Other. Web [W1] and."
@@ -203,7 +213,7 @@ def test_hotkey_parsing():
 
 def test_bubble_frames_load():
     size, frames = desktop.load_frames()
-    assert size == 76 and set(frames) == {"idle", "hover", "attention"}
+    assert size == 52 and set(frames) == {"idle", "hover", "attention"}
     assert all(len(f) == size * size * 4 for f in frames.values())
 
 

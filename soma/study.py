@@ -76,7 +76,9 @@ def chat(cid: int, text: str, web: bool = False, images: list[tuple[bytes, str]]
               "If the passages don't cover it, say so briefly, then answer from general knowledge"
               + (" and the web results, citing web pages like [W1]" if web else "") + ". "
               "Be accurate and clear. Use short paragraphs, bullet points or numbered steps where they help, "
-              "and show working for calculations. Use Markdown. " + SAFETY)
+              "and show working for calculations. If the student pastes a case study or scenario, analyse it with "
+              "the course's theories applied to the specific facts, answer each part under its own heading, and end "
+              "with recommendations. Use Markdown. " + SAFETY)
     if style:
         system += " " + STYLE_ASKS.get(style, "")
     prompt = ""
@@ -126,14 +128,23 @@ def answer_question(cid: int, question: str, use_web: bool = True, images: list[
                     voice: str | None = None) -> dict:
     """Answer an exam-style question from the course, plus the web if asked, then rewrite it naturally."""
     c = course(cid)
-    passages = library.search(cid, question, k=8) if question.strip() else []
+    case = is_case_study(question) or bool(images)
+    if question.strip():
+        passages = library.search(cid, question, k=12 if case else 8)
+        if case:   # long scenarios: also search with the actual questions, usually at the end
+            tail = " ".join(re.split(r"(?<=[.?!])\s+", question.strip())[-4:])
+            seen = {p["id"] for p in passages}
+            passages += [p for p in library.search(cid, tail, k=6) if p["id"] not in seen]
+    else:
+        passages = []
     if images and not question.strip():
         question = "Answer the question(s) shown in the image."
-    system = (f"You are an expert tutor for the course \"{c['name']}\". Answer the student's question correctly and "
-              "completely. Use the COURSE PASSAGES first and cite them like [S1]; "
+    system = (f"You are an expert tutor and examiner for the course \"{c['name']}\". Answer the student's question correctly and "
+              "completely, at the standard of a top university answer. Use the COURSE PASSAGES first and cite them like [S1]; "
               + ("use web results for anything the course doesn't cover and cite them like [W1]; " if use_web else "")
               + "if the question is multiple choice, state the correct option first. Show working for calculations. "
-              "Finish with a one-line 'Key point:' summary. Use Markdown. " + SAFETY)
+              + (CASE_GUIDE if case else "")
+              + "Finish with a one-line 'Key point:' summary. Use Markdown. " + SAFETY)
     prompt = ("COURSE PASSAGES:\n" + _context(passages) + "\n\n" if passages else "(No matching course passages.)\n\n")
     prompt += "QUESTION: " + question
     out = brain.ask(prompt, system=system, images=images, web=use_web, temperature=0.3)
@@ -148,6 +159,25 @@ def answer_question(cid: int, question: str, use_web: bool = True, images: list[
     return {"text": final, "original": raw, "sources": srcs, "brain": out.get("brain"),
             "from_course": any(s["kind"] == "course" and s.get("cited") for s in srcs),
             "from_web": any(s["kind"] == "web" for s in srcs)}
+
+
+CASE_GUIDE = (
+    "This is a case study or scenario question (it may be in the image). Answer it properly: "
+    "1) Start with a 2-3 line summary of the key facts that matter. "
+    "2) Identify the real issues or problems in the case. "
+    "3) Apply the relevant theories, models, laws or frameworks from the course BY NAME (cite them), and tie each point "
+    "to specific facts from the case rather than speaking in general terms. For law questions use IRAC "
+    "(Issue, Rule with the case law or statute, Application, Conclusion). For business or management cases use the "
+    "models the course teaches (e.g. SWOT, PESTLE, Porter, stakeholder analysis) where they fit. "
+    "4) If the case asks several questions, answer each one under its own heading, in the same order and numbering, "
+    "and match the depth to any marks shown. "
+    "5) End with clear recommendations or a conclusion. Never invent facts that aren't in the case; state any assumption. ")
+
+
+def is_case_study(question: str) -> bool:
+    q = (question or "").lower()
+    return len(q.split()) > 110 or any(w in q for w in ("case study", "case:", "scenario", "advise ", "read the following",
+                                                          "with reference to the case", "in the case"))
 
 
 # ------------------------------------------------------------------ natural voice

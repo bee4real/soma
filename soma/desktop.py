@@ -320,7 +320,7 @@ def _bubble_pos(sw: int, sh: int, size: int) -> tuple[int, int]:
     x, y = s.get("x"), s.get("y")
     if isinstance(x, int) and isinstance(y, int) and 0 <= x < sw - 20 and 0 <= y < sh - 20:
         return x, y
-    return sw - size - 24, int(sh * 0.62)
+    return sw - size - 18, int(sh * 0.70)
 
 
 def _bubble_state() -> dict:
@@ -346,7 +346,7 @@ def due_count() -> int:
 
 def run_bubble(quit_all) -> None:
     import tkinter as tk
-    REST, IDLE_SECONDS = 0.92, 8
+    REST, IDLE_SECONDS = 0.72, 6
     try:
         SIZE, frames = load_frames()
     except Exception:  # noqa: BLE001
@@ -425,7 +425,7 @@ def run_bubble(quit_all) -> None:
             if not st["hover"]:
                 st["target"] = REST
         elif fade and not st["hover"] and now - st["still"] > IDLE_SECONDS:
-            st["target"] = 0.18
+            st["target"] = 0.14
         a, t = st["alpha"], st["target"]
         changed = abs(a - t) > 0.01
         if changed:

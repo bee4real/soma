@@ -107,7 +107,7 @@ async function loadHome() { state.home = await api("/api/home"); renderTabs(); r
 function renderTabs() {
   const h = state.home;
   const tabs = [`<button class="tab ${state.tab === "home" ? "active" : ""}" data-tab="home">Home</button>`];
-  for (const c of h.courses) tabs.push(`<button class="tab ${state.tab === c.id ? "active" : ""}" data-tab="${c.id}"><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</button>`);
+  for (const c of h.courses) tabs.push(`<button class="tab ${state.tab === c.id ? "active" : ""}" data-tab="${c.id}"><span class="dot" style="background:${esc(c.color)};color:${esc(c.color)}"></span>${esc(c.name)}</button>`);
   tabs.push(`<button class="tab add" id="addCourse" title="New course">+</button>`);
   $("#tabs").innerHTML = tabs.join("");
   $$("#tabs .tab[data-tab]").forEach(b => b.onclick = () => openTab(b.dataset.tab === "home" ? "home" : +b.dataset.tab));
@@ -150,7 +150,7 @@ async function renderHome() {
     ${needBrain ? `<div class="banner"><b>Connect a free AI brain to start.</b> Soma needs a free Google Gemini key (takes 1 minute, no card) or Ollama on this laptop. <button class="btn small primary" id="goSettings">Set it up</button></div>` : ""}
     ${h.today.length ? `<div class="card"><h2>Today</h2><ul class="today">${h.today.map((t, i) => `<li data-i="${i}">${esc(t.text)} <span class="muted">→</span></li>`).join("")}</ul></div>` : ""}
     <div class="grid">
-      ${h.courses.map(c => `<div class="card course-card" data-id="${c.id}"><div class="bar" style="background:${esc(c.color)}"></div>
+      ${h.courses.map(c => `<div class="card course-card" data-id="${c.id}" style="${esc(meshStyle(c.color))}">
         <div class="name">${esc(c.name)}</div><div class="muted small">${esc(c.code || "")}</div>
         <div class="stats"><span><b>${c.files}</b> files</span><span><b>${c.due}</b> cards due</span>
         ${c.exam ? `<span><b>${c.exam.days < 0 ? "done" : c.exam.days}</b>${c.exam.days < 0 ? "" : " days to exam"}</span>` : ""}
@@ -165,13 +165,21 @@ async function renderHome() {
   $$(".today li").forEach(li => li.onclick = () => { const t = h.today[+li.dataset.i]; openTab(t.course_id, t.tool); });
 }
 
-const COLORS = ["#2BB3A3", "#E0795B", "#7C8CF8", "#E5B94E", "#C46BD8", "#5DB86A", "#E06C9F", "#4FA3E0"];
+const COLORS = ["#F283AF", "#7A4DE0", "#4B5BE0", "#E0603A", "#C43670", "#2FA39A", "#F3A57A", "#A98AF0"];
+// aurora mesh presets: a course colour picks base + two companion blobs
+const MESH = {
+  "#F283AF": ["#2A0F22", "#F3A57A", "#8B4DE0"], "#C43670": ["#2A0F22", "#F3A57A", "#8B4DE0"],
+  "#7A4DE0": ["#1C1030", "#F283AF", "#5A3AC0"], "#A98AF0": ["#1C1030", "#F283AF", "#5A3AC0"],
+  "#4B5BE0": ["#141035", "#A98AF0", "#6A4FE8"], "#E0603A": ["#2A120E", "#F283AF", "#B8452E"],
+  "#F3A57A": ["#2A120E", "#F283AF", "#C43670"], "#2FA39A": ["#0E1F24", "#7A4DE0", "#4B5BE0"],
+};
+const meshStyle = c => { const m = MESH[(c || "").toUpperCase()] || ["#1C1030", "#F283AF", "#7A4DE0"]; return `--c:${c || "#F283AF"};--base:${m[0]};--c2:${m[1]};--c3:${m[2]}`; };
 function courseForm(c = {}) {
   const color = c.color || COLORS[(state.home?.courses.length || 0) % COLORS.length];
   return `<label class="field"><span>Course name</span><input type="text" id="cName" value="${esc(c.name || "")}" placeholder="e.g. Statistics"></label>
     <div class="row"><label class="field grow"><span>Course code (optional)</span><input type="text" id="cCode" value="${esc(c.code || "")}" placeholder="e.g. STA 2030"></label>
     <label class="field grow"><span>Exam date (optional)</span><input type="date" id="cExam" value="${esc(c.exam_date || "")}"></label></div>
-    <label class="field"><span>Colour</span><div class="row" id="cColors">${COLORS.map(x => `<button class="chip ${x === color ? "on" : ""}" data-c="${x}" style="width:30px;height:30px;padding:0;background:${x}"></button>`).join("")}</div></label>`;
+    <label class="field"><span>Colour</span><div class="row" id="cColors">${COLORS.map(x => `<button class="chip swatch ${x === color ? "on" : ""}" data-c="${x}" style="width:32px;height:32px;padding:0;border:0;background:radial-gradient(circle at 30% 30%, ${x}, ${(MESH[x]||[x])[0]})"></button>`).join("")}</div></label>`;
 }
 function readCourseForm(root) {
   return { name: $("#cName", root).value.trim(), code: $("#cCode", root).value.trim(), exam_date: $("#cExam", root).value, color: ($(".chip.on", root) || {}).dataset?.c };
@@ -377,7 +385,7 @@ async function toolMaterials() {
   const c = state.course;
   $("#work").innerHTML = `<div class="page"><div class="page-narrow">
     <div class="toolbar"><div><h2 style="margin:0">Materials</h2><div class="muted small">Lecture notes, slides, past papers, photos. Soma reads them so every answer and quiz comes from your course.</div></div></div>
-    <div class="drop" id="drop"><div style="font-size:30px">⬆</div><b>Drop files here</b> or click to choose<div class="small">PDF, Word, PowerPoint, text, photos · up to 300 MB each</div></div>
+    <div class="drop" id="drop"><div class="up">↑</div><b>Drop files here</b> or click to choose<div class="small">PDF, Word, PowerPoint, text, photos · up to 300 MB each</div></div>
     <div class="row" style="margin-top:12px"><input type="text" id="folder" class="grow" placeholder="Folder for new files (optional), e.g. Week 3 or Past papers" list="folders"><datalist id="folders"></datalist>
       <button class="btn" id="addLink">Add a web link</button><button class="btn" id="addNote">Type a note</button></div>
     <div id="fileList">${spinner("Loading")}</div></div></div>`;
@@ -493,9 +501,9 @@ function runQuiz(quiz) {
     $("#work").innerHTML = `<div class="page"><div class="qcard">
       <div class="row" style="justify-content:space-between"><div class="muted small">${esc(quiz.topic || state.course.name)} · Question ${i + 1} of ${qs.length}</div><button class="btn small ghost" id="qQuit">Stop</button></div>
       <div class="progressbar"><div style="width:${100 * i / qs.length}%"></div></div>
-      <h2 style="font-size:20px;line-height:1.4">${md(q.question).replace(/^<p>|<\/p>$/g, "")}</h2>
+      <h2 class="qtext">${md(q.question).replace(/^<p>|<\/p>$/g, "")}</h2>
       <div style="margin-top:16px">${q.type === "short" ? `<textarea id="qa" rows="4" placeholder="Type your answer">${esc(answers[i] || "")}</textarea>` :
-        q.options.map((o, k) => `<button class="opt ${answers[i] === o ? "sel" : ""}" data-o="${k}"><b>${"ABCDEFGH"[k]}.</b> ${esc(o)}</button>`).join("")}</div>
+        q.options.map((o, k) => `<button class="opt ${answers[i] === o ? "sel" : ""}" data-o="${k}"><span class="k">${"ABCDEFGH"[k]}</span><span>${esc(o)}</span></button>`).join("")}</div>
       <div class="row" style="justify-content:space-between;margin-top:18px"><button class="btn ghost" id="qPrev" ${i ? "" : "disabled"}>Back</button>
         <button class="btn primary" id="qNext">${i === qs.length - 1 ? "Finish and mark" : "Next"}</button></div>
       <div class="muted small" style="margin-top:12px">Keys: 1–4 to pick, Enter for next.</div></div></div>`;
