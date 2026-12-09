@@ -605,6 +605,7 @@ async function toolAnswer() {
     <div id="aOut" style="margin-top:16px"></div></div></div></div>
     <aside class="sources" id="sources"><h3>Sources</h3><div class="muted small">Notes and web pages used for the answer appear here.</div></aside></div>`;
   $("#aVoice").value = v;
+  const examOpt = examControls($("#aVoice"), "answer");
   const add = imageInput($("#athumbs"));
   $("#aAttach").onclick = async () => add(await pickFiles("image/*"));
   $("#aq").addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith("image/")); if (f.length) { e.preventDefault(); add(f); } });
@@ -616,7 +617,7 @@ async function toolAnswer() {
     $("#aGo").disabled = true;
     $("#aOut").innerHTML = `<div class="card">${spinner(web ? "Checking your notes and the web" : "Checking your notes")}</div>`;
     try {
-      const r = await api(`/api/courses/${c.id}/answer`, { question, web, images: state.pendingImages, voice: $("#aVoice").value });
+      const r = await api(`/api/courses/${c.id}/answer`, { question, web, images: state.pendingImages, voice: $("#aVoice").value, exam: examOpt.exam(), marks: examOpt.marks() });
       $("#aOut").innerHTML = `<div class="card"><div class="row" style="margin-bottom:10px">${r.from_course ? `<span class="chip on">From your notes</span>` : ""}${r.from_web ? `<span class="chip on">From the web</span>` : ""}${!r.from_course && !r.from_web ? `<span class="chip">General knowledge</span>` : ""}</div>
         <div class="md" id="aText">${md(r.text)}</div>
         <div class="actions row" style="margin-top:12px"><button class="chip" id="aCopy">Copy</button><button class="chip" id="aOrig">Show original wording</button><button class="chip" id="aCard">Make card</button></div></div>`;
@@ -746,6 +747,25 @@ async function renderSettings() {
 }
 
 // ---------------------------------------------------------------- quick ask window
+// "Exam answer" switch + marks picker, placed right after `anchor`; remembers its setting per place (key).
+function examControls(anchor, key) {
+  const el = (tag, props = {}, kids = []) => { const n = Object.assign(document.createElement(tag), props); kids.forEach(k => n.append(k)); return n; };
+  const box = el("input", { type: "checkbox", checked: localStorage.getItem(`soma-${key}-exam`) === "1" });
+  const sw = el("label", { className: "switch small", title: "Lay the answer out like a model exam answer" },
+    [box, el("span", { className: "track" }), "Exam answer"]);
+  const marks = el("select", { title: "How many marks the question is worth" });
+  marks.style.width = "auto";
+  [["0", "Any marks"], ...[2, 5, 10, 15, 20, 25].map(n => [String(n), `${n} marks`])]
+    .forEach(([v, t]) => marks.append(el("option", { value: v, textContent: t })));
+  marks.value = localStorage.getItem(`soma-${key}-marks`) || "0";
+  const sync = () => { marks.hidden = !box.checked; };
+  box.onchange = () => { localStorage.setItem(`soma-${key}-exam`, box.checked ? "1" : "0"); sync(); };
+  marks.onchange = () => localStorage.setItem(`soma-${key}-marks`, marks.value);
+  anchor.after(sw, marks);
+  sync();
+  return { exam: () => box.checked, marks: () => +marks.value };
+}
+
 async function renderQuick() {
   document.body.classList.add("quick");
   document.title = "Soma · Quick ask";
@@ -759,6 +779,7 @@ async function renderQuick() {
     <div class="ans card md" id="qkA"><span class="muted small">Answers appear here. Press Esc to close.</span></div>
     <div class="row" style="justify-content:space-between"><button class="btn small ghost" id="qkOpen">Open in Soma</button><button class="btn primary small" id="qkGo">Ask</button></div></div>`;
   state.pendingImages = [];
+  const examOpt = examControls($("#qkW").closest("label"), "quick");
   const add = imageInput($("#qkT"));
   const q = $("#qkQ"); q.focus();
   q.addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith("image/")); if (f.length) { e.preventDefault(); add(f); } });
@@ -766,8 +787,15 @@ async function renderQuick() {
   const go = async () => {
     const cid = +$("#qkC").value; if (!cid) return;
     localStorage.setItem("soma-quick-course", cid);
-    $("#qkA").innerHTML = spinner("Thinking");
-    try { const r = await api(`/api/courses/${cid}/chat`, { text: q.value, web: $("#qkW").checked, images: state.pendingImages }); $("#qkA").innerHTML = md(r.text); q.value = ""; state.pendingImages = []; add([]); }
+    const exam = examOpt.exam();
+    if (!q.value.trim() && !state.pendingImages.length) return;
+    $("#qkA").innerHTML = spinner(exam ? "Writing an exam answer" : "Thinking");
+    try {
+      const r = exam
+        ? await api(`/api/courses/${cid}/answer`, { question: q.value.trim(), web: $("#qkW").checked, images: state.pendingImages, exam: true, marks: examOpt.marks() })
+        : await api(`/api/courses/${cid}/chat`, { text: q.value, web: $("#qkW").checked, images: state.pendingImages });
+      $("#qkA").innerHTML = md(r.text); q.value = ""; state.pendingImages = []; add([]);
+    }
     catch (e) { $("#qkA").innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`; }
   };
   q.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } });

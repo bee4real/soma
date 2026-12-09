@@ -278,7 +278,12 @@ def answer(h, m, body):
     imgs = _images(body.get("images"))
     if not q and not imgs:
         raise ApiError("Paste a question or add a photo of it.")
-    return study.answer_question(int(m.group(1)), q, bool(body.get("web", True)), imgs, body.get("voice"))
+    try:
+        marks = max(0, min(100, int(body.get("marks") or 0)))
+    except (TypeError, ValueError):
+        marks = 0
+    return study.answer_question(int(m.group(1)), q, bool(body.get("web", True)), imgs, body.get("voice"),
+                                 exam=bool(body.get("exam")), marks=marks)
 
 
 @route("POST", r"/api/humanize")

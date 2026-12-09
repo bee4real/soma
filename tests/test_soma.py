@@ -359,3 +359,13 @@ def test_openrouter_backup_goes_before_laptop_model(home, monkeypatch):
         return f
     monkeypatch.setattr(brain, "BRAINS", {n: fake(n) for n in ("gemini", "ollama", "openrouter")})
     assert brain.ask("hi")["brain"] == "openrouter" and called == ["gemini", "openrouter"]
+
+
+def test_exam_answer_layout_and_marks(fake_brain):
+    cid = make_course("Forensics")
+    study.answer_question(cid, "Explain chain of custody.", use_web=False, exam=True, marks=10)
+    sysmsg = fake_brain.calls[0]["system"]
+    assert "model exam answer" in sysmsg and "10 marks" in sysmsg and "Key point" not in sysmsg.split("No 'Key point'")[0][-200:]
+    fake_brain.calls.clear()
+    study.answer_question(cid, "Explain chain of custody.", use_web=False)
+    assert "model exam answer" not in fake_brain.calls[0]["system"]

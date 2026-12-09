@@ -129,8 +129,10 @@ def clear_chat(cid: int, thread: str = "chat") -> None:
 # ------------------------------------------------------------------ answer a question
 
 def answer_question(cid: int, question: str, use_web: bool = True, images: list[tuple[bytes, str]] | None = None,
-                    voice: str | None = None) -> dict:
-    """Answer an exam-style question from the course, plus the web if asked, then rewrite it naturally."""
+                    voice: str | None = None, exam: bool = False, marks: int = 0) -> dict:
+    """Answer an exam-style question from the course, plus the web if asked, then rewrite it naturally.
+
+    exam: lay the answer out like a model exam script, sized to `marks` when given."""
     c = course(cid)
     case = is_case_study(question) or bool(images)
     if question.strip():
@@ -148,12 +150,13 @@ def answer_question(cid: int, question: str, use_web: bool = True, images: list[
               + ("use web results for anything the course doesn't cover and cite them like [W1]; " if use_web else "")
               + "if the question is multiple choice, state the correct option first. Show working for calculations. "
               + (CASE_GUIDE if case else "")
-              + "Finish with a one-line 'Key point:' summary. Use Markdown. " + PLAIN_MATHS + SAFETY)
+              + (exam_guide(marks) if exam else "Finish with a one-line 'Key point:' summary. ")
+              + "Use Markdown. " + PLAIN_MATHS + SAFETY)
     prompt = ("COURSE PASSAGES:\n" + _context(passages) + "\n\n" if passages else "(No matching course passages.)\n\n")
     prompt += "QUESTION: " + question
     out = brain.ask(prompt, system=system, images=images, web=use_web, temperature=0.3)
     raw = clean_cites(out["text"], _used(passages), len(out.get("sources", [])))
-    final = humanize(raw, voice) if config.get("humanize") else raw
+    final = humanize(raw, "exam" if exam else voice) if config.get("humanize") else raw
     srcs = _sources(final + raw, passages, out.get("sources", []))
     db.run("INSERT INTO messages(course_id,role,text,created,thread) VALUES(?,?,?,?,?)",
            (cid, "user", question + (" [photo attached]" if images else ""), db.now(), "answer"))
@@ -163,6 +166,23 @@ def answer_question(cid: int, question: str, use_web: bool = True, images: list[
     return {"text": final, "original": raw, "sources": srcs, "brain": out.get("brain"),
             "from_course": any(s["kind"] == "course" and s.get("cited") for s in srcs),
             "from_web": any(s["kind"] == "web" for s in srcs)}
+
+
+def exam_guide(marks: int = 0) -> str:
+    """How to lay out a model exam answer, sized to the marks."""
+    size = (f"The question is worth {marks} marks: make about {max(1, round(marks / 2))} well-developed points "
+            f"(roughly one point per 2 marks, about {marks * 40}-{marks * 55} words in total), no more padding than that. "
+            if marks else "Match the length to any marks shown in the question; if none are shown, aim for a 10-mark answer. ")
+    return ("Write it as a model exam answer that would earn full marks, in the layout an examiner expects: "
+            "1) A short introduction that defines the key terms and states what the answer will show. "
+            "2) The body: one point per bold heading or numbered paragraph. For each point, state it, explain it, "
+            "then support it with an example, case, statute, figure or application from the course. "
+            "If the question has parts (a), (b) or uses command words (define, explain, discuss, evaluate, compare), "
+            "answer every part in order and do exactly what each command word asks; 'evaluate' and 'discuss' need "
+            "points on both sides and a judgement. "
+            "3) A brief conclusion that answers the question directly. "
+            + size +
+            "Write in formal, third-person exam prose, not chatty. No 'Key point' line, no questions back to the student. ")
 
 
 CASE_GUIDE = (
