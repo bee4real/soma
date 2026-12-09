@@ -4,9 +4,9 @@ Soma runs on your own laptop. It keeps a tab for each course with your notes, sl
 
 ## Download and install (any Windows 10 or 11 laptop)
 
-1. Go to https://github.com/bee4real/soma (no GitHub account needed). Click the green **Code** button near the top right → **Download ZIP**. A file called `soma-main.zip` lands in your Downloads folder.
-2. Right-click the zip (`soma-main.zip`) in Downloads → **Extract All…** → **Extract**.
-3. Open the extracted folder (and the **soma-main** folder inside it, if there is one) until you see **Install Soma**, then double-click it. If Windows shows "Windows protected your PC", click *More info* → *Run anyway* (this happens with any app that isn't from the Microsoft Store).
+1. Download **[Soma.zip](https://github.com/bee4real/soma/releases/latest/download/Soma.zip)** (no GitHub account needed). It lands in your Downloads folder. (Or click the green **Code** button → **Download ZIP**; that gives `soma-main.zip` and works the same.)
+2. Right-click the zip in Downloads → **Extract All…** → **Extract**.
+3. Open the extracted folder (and the **Soma** or **soma-main** folder inside it, if there is one) until you see **Install Soma**, then double-click it. If Windows shows "Windows protected your PC", click *More info* → *Run anyway* (this happens with any app that isn't from the Microsoft Store).
 4. Wait 1 to 3 minutes. The installer sets up Python for you if the laptop doesn't have it, puts a **Soma** icon on the desktop and in the Start menu, and opens Soma.
 5. Get a free AI key. Soma comes with no keys, so everyone uses their own. The quickest is Groq:
    1. Go to https://console.groq.com/keys and sign in (Google sign-in works).
@@ -20,7 +20,7 @@ After that you can delete the zip and the unzipped folder.
 
 **Moving your work to another laptop:** copy the `Documents\Soma` folder over (close Soma first), install Soma there, and paste the folder into `Documents`. Your saved keys come along too (they are in that folder), so only do this between your own laptops.
 
-**Updating:** download the ZIP again, extract it and run *Install Soma* again. Your courses, progress and keys stay as they are.
+**Updating:** download Soma.zip again, extract it and run *Install Soma* again. Your courses, progress and keys stay as they are.
 
 **Uninstalling:** go to *Settings → Apps → Soma → Uninstall*, or run *Uninstall Soma*. It asks before deleting your study data.
 
