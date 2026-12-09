@@ -195,6 +195,8 @@ VOICES = {
 
 def humanize(text: str, voice: str | None = None) -> str:
     """Rewrite an AI answer so it reads naturally, keeping every fact, number, formula and citation."""
+    if len(text.split()) > 600:   # long structured answers (case studies) are already plain; a rewrite doubles the wait
+        return text
     voice = voice or config.get("voice") or "simple"
     style = VOICES.get(voice, VOICES["simple"])
     system = ("You are an editor. Rewrite the text so it sounds natural and human, in " + style + ". "

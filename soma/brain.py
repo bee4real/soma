@@ -156,6 +156,7 @@ def _gemini_models(key: str, fresh: bool = False) -> list[str]:
 
 
 def _gemini(s, prompt, system, images, web, as_json, history, temperature) -> dict:
+    global _no_search_until
     key = (s.get("gemini_key") or "").strip()
     if not key:
         raise NoBrain("no key added yet")
@@ -171,6 +172,11 @@ def _gemini(s, prompt, system, images, web, as_json, history, temperature) -> di
     gen = {}
     if temperature is not None:
         gen["temperature"] = temperature
+    if web and time.time() < _no_search_until:
+        web = False                       # Google refused its search tool recently: search ourselves straight away
+        parts[0]["text"], pre_found = _with_web(prompt)
+    else:
+        pre_found = []
     if web:
         body["tools"] = [{"google_search": {}}]
     elif as_json:
@@ -183,7 +189,7 @@ def _gemini(s, prompt, system, images, web, as_json, history, temperature) -> di
     flash = [m for m in models if "flash" in m][:4] or models[:3]
     candidates = ([chosen] if chosen else []) + [m for m in flash if m != chosen]
     last, waited = None, 0.0
-    found: list[dict] = []
+    found: list[dict] = list(pre_found)
     for model in candidates:
         for _attempt in range(2):
             r = requests.post(f"{GEMINI_URL}/models/{model}:generateContent", headers={"x-goog-api-key": key},
@@ -204,6 +210,7 @@ def _gemini(s, prompt, system, images, web, as_json, history, temperature) -> di
         if last.status_code == 200:
             return _gemini_result(last.json(), model, web, found)
         if last.status_code in (400, 429) and web:
+            _no_search_until = time.time() + 6 * 3600
             # Some models/keys can't use Google's search tool (often a 429): search ourselves and stay on Gemini.
             body.pop("tools", None)
             web = False
@@ -358,9 +365,12 @@ def _openrouter(s, prompt, system, images, web, as_json, history, temperature) -
 
 # ------------------------------------------------------------------ helpers
 
+_no_search_until = 0.0
+
+
 def _web_query(text: str) -> str:
     """A short search query. For long pasted case studies, search with the actual question, usually at the end."""
-    text = " ".join(text.split())
+    text = re.sub(r"\(\s*\d+\s*marks?\s*\)", " ", " ".join(text.split()), flags=re.I).strip()
     if len(text) <= 200:
         return text
     sentences = re.split(r"(?<=[.?!])\s+", text)

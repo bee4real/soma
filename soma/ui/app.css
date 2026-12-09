@@ -39,6 +39,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; color: var(--text); font: 15px/1.6 var(--font); background: var(--bg);
   -webkit-font-smoothing: antialiased; }
+body { background: transparent; }   /* let the aurora layers (z-index below body) show through */
 body::before { content: ""; position: fixed; inset: 0; background: var(--page); z-index: -3; }
 body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background-image: radial-gradient(var(--dotgrid) 1px, transparent 1.2px); background-size: 22px 22px;
