@@ -6,7 +6,7 @@ Soma runs on your own laptop. It keeps a tab for each course with your notes, sl
 
 1. On the new laptop, go to https://github.com/bee4real/soma and sign in (the repository is private). Click the green **Code** button → **Download ZIP**. (No GitHub on that laptop? Copy the zip over on a USB stick or from OneDrive.)
 2. Right-click the zip (`soma-main.zip`) in Downloads → **Extract All…** → **Extract**.
-3. In the new folder, double-click **Install Soma**. If Windows shows "Windows protected your PC", click *More info* → *Run anyway* (this happens with any app that isn't from the Microsoft Store).
+3. Open the extracted folder (and the **soma-main** folder inside it, if there is one) until you see **Install Soma**, then double-click it. If Windows shows "Windows protected your PC", click *More info* → *Run anyway* (this happens with any app that isn't from the Microsoft Store).
 4. Wait 1 to 3 minutes. The installer sets up Python for you if the laptop doesn't have it, puts a **Soma** icon on the desktop and in the Start menu, and opens Soma.
 5. Add at least one free AI key: click the gear (top right) → **AI brain (free)** → paste the key → **Save**. See "The AI brain" below for where to get each key.
 
