@@ -2,17 +2,19 @@
 
 Soma runs on your own laptop. It keeps a tab for each course with your notes, slides and past papers, and helps you study from them: chat, quizzes, answering questions, flashcards, summaries and progress tracking. It's free to use and doesn't need Claude Code or any paid account.
 
-## Install (any Windows 10 or 11 laptop)
+## Download and install (any Windows 10 or 11 laptop)
 
-1. Unzip `Soma.zip` anywhere (Downloads is fine).
-2. Double-click **Install Soma**. If Windows shows "Windows protected your PC", click *More info* → *Run anyway* (this happens with any app that isn't from the Microsoft Store).
-3. Wait a minute or two. The installer sets up Python for you if the laptop doesn't have it, then puts a **Soma** icon on the desktop and in the Start menu, and opens Soma.
-4. In Soma, click the gear (top right) → paste a free **Gemini key** → *Save*.
-   Get the key at https://aistudio.google.com/apikey (sign in with Google → *Create API key*). It's free and doesn't need a card.
+1. Sign in to GitHub, open this repository, and click **Releases** on the right. Under the newest version, click **Soma-<version>.zip** to download it. (No GitHub on that laptop? Copy the zip over on a USB stick or from OneDrive.)
+2. Right-click the zip in Downloads → **Extract All…** → **Extract**.
+3. In the new folder, double-click **Install Soma**. If Windows shows "Windows protected your PC", click *More info* → *Run anyway* (this happens with any app that isn't from the Microsoft Store).
+4. Wait 1 to 3 minutes. The installer sets up Python for you if the laptop doesn't have it, puts a **Soma** icon on the desktop and in the Start menu, and opens Soma.
+5. Add at least one free AI key: click the gear (top right) → **AI brain (free)** → paste the key → **Save**. See "The AI brain" below for where to get each key.
 
-After that you can delete the unzipped folder. To put Soma on another laptop, copy the same zip over and do the same steps.
+After that you can delete the zip and the unzipped folder.
 
-**Updating:** unzip the new version and run *Install Soma* again. Your courses and progress stay as they are.
+**Moving your work to another laptop:** copy the `Documents\Soma` folder over (close Soma first), install Soma there, and paste the folder into `Documents`. Keys are per laptop, so paste them again in Settings.
+
+**Updating:** download and extract the new version and run *Install Soma* again. Your courses, progress and keys stay as they are.
 
 **Uninstalling:** go to *Settings → Apps → Soma → Uninstall*, or run *Uninstall Soma*. It asks before deleting your study data.
 
@@ -32,15 +34,21 @@ After that you can delete the unzipped folder. To put Soma on another laptop, co
 | **Summaries** | Summary, cheat sheet, key terms or likely exam questions |
 | **Progress** | Study streak, quiz scores by topic, weak spots, and days to your exam |
 
-## The AI "brain"
+## The AI brain
 
-Soma tries these in order (change it in `Documents\Soma\settings.json`):
+All keys are free and need no card. Paste them in Soma under the gear → **AI brain (free)**. One is enough; two or more means Soma never stops when one hits its daily limit.
 
-1. **Google Gemini** with a free key: reads text, PDFs and photos, and searches Google.
-2. **Ollama** on the laptop (optional, free, works offline): install from https://ollama.com, then run `ollama pull gemma3:4b` in a terminal. Turn on *Offline only* in Settings to keep everything on the laptop.
-3. **OpenRouter** (optional key, has free models).
+| Key | Best at | Get it at |
+|---|---|---|
+| **Groq** (start here) | Fastest. Exam answers in about 10 seconds | https://console.groq.com/keys → *Create API Key* |
+| **Gemini** | Photos, PDFs and screenshots | https://aistudio.google.com/apikey → *Create API key* |
+| **OpenRouter** | Backup when the others run out | https://openrouter.ai/keys → *Create Key* |
 
-If Gemini's free daily allowance runs out, Soma switches to Ollama by itself, if it's installed.
+Soma picks the model by itself. For text it tries Groq first, then Gemini, then OpenRouter. Photos go to Gemini. If Gemini's daily allowance runs out, Soma skips it for 20 minutes and uses the others. **Ollama** (https://ollama.com, optional, works offline) is used when there's no internet or when *Offline only* is on.
+
+Web search uses Gemini's Google search when it's available, and otherwise Soma searches the web itself.
+
+**Exam answers:** in Quick ask or *Answer a question*, switch on **Exam answer** and pick the marks. Soma writes an introduction, one point for every 2 marks and a conclusion, sized to the marks.
 
 ## Where things are
 
