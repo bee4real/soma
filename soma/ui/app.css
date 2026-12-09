@@ -78,6 +78,7 @@ a { color: var(--rasp); }
 .top-right { display: flex; align-items: center; gap: 10px; }
 .exam-pill { font-size: 13px; color: var(--muted); padding: 5px 12px; border-radius: 999px; background: var(--glass-flat); border: 1px solid var(--line); }
 .exam-pill.soon { color: var(--sunset); border-color: rgba(243,177,131,.35); }
+[data-theme="light"] .exam-pill.soon { color: #B5612A; background: rgba(243,177,131,.18); }
 .icon-btn { background: none; border: 1px solid transparent; border-radius: 12px; padding: 7px; cursor: pointer; color: var(--muted); display: inline-flex; transition: .2s; }
 .icon-btn:hover { color: var(--text); background: var(--glass-hi); border-color: var(--line); }
 

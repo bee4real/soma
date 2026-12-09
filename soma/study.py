@@ -260,7 +260,7 @@ QUIZ_FORMAT = ('Reply with JSON only: {"questions": [{"type": "mcq"|"tf"|"short"
 def _quiz_batches(c, topic, count, mix, difficulty, passages) -> list[dict]:
     """Small laptop models do better writing 3 questions at a time from a few passages."""
     out, tries, i = [], 0, 0
-    while len(out) < count and tries < count // 3 + 3:
+    while len(out) < count and tries < count // 2 + 4:   # small models often fall short: allow extra rounds
         tries += 1
         n = min(3, count - len(out))
         chunk_p = passages[i:i + 4] or passages[:4]
@@ -271,8 +271,6 @@ def _quiz_batches(c, topic, count, mix, difficulty, passages) -> list[dict]:
         try:
             data = brain.ask(prompt, system=QUIZ_SYSTEM, as_json=True, temperature=0.5).get("data")
         except (brain.NoBrain, ValueError):
-            if out:
-                break
             continue
         got = data.get("questions") if isinstance(data, dict) else data
         if isinstance(got, dict):

@@ -304,3 +304,9 @@ def test_case_study_web_query_uses_the_question():
     from soma import brain
     q = brain._web_query("Bakery Ltd makes bread. " * 30 + "Advise the owner whether to accept the order. (10 marks)")
     assert q.startswith("Advise the owner") and "marks" not in q and len(q) <= 200
+
+
+def test_token_survives_restart(home):
+    from soma import server
+    a = server._stable_token()
+    assert a == server._stable_token() and len(a) >= 24

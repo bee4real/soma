@@ -520,8 +520,27 @@ def free_port(preferred: int = 8790) -> int:
     raise RuntimeError("no free port")
 
 
+def _stable_token() -> str:
+    """Keep the same private token across restarts, so a Soma window left open keeps working."""
+    f = Path(config.HOME) / ".token"
+    try:
+        t = f.read_text().strip()
+        if len(t) >= 24:
+            return t
+    except OSError:
+        pass
+    t = secrets.token_urlsafe(24)
+    try:
+        f.write_text(t)
+    except OSError:
+        pass
+    return t
+
+
 def start(port: int | None = None) -> tuple[ThreadingHTTPServer, str]:
+    global TOKEN
     config.ensure_dirs()
+    TOKEN = _stable_token()
     db.conn()
     # Files left half-read when Soma last closed: read them again.
     for f in db.q("SELECT id FROM files WHERE status='reading'"):
