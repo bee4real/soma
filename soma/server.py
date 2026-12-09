@@ -71,7 +71,7 @@ def home(h, m, body):
 
 @route("GET", r"/api/settings")
 def get_settings(h, m, body):
-    return {"settings": config.public(), "home": str(config.HOME), "version": __version__}
+    return {"settings": dict(config.public(), local_first=brain.local_first()), "home": str(config.HOME), "version": __version__}
 
 
 @route("POST", r"/api/settings")
@@ -88,7 +88,7 @@ def set_settings(h, m, body):
     if ("hotkey_open" in changes or "hotkey_quick" in changes) and hooks.get("hotkeys"):
         hooks["hotkeys"]()
     brain._cache["gemini_models"] = None
-    return {"settings": config.public()}
+    return {"settings": dict(config.public(), local_first=brain.local_first())}
 
 
 @route("GET", r"/api/status")

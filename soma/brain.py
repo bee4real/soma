@@ -73,6 +73,21 @@ def ask(prompt: str, system: str = "", images: list[tuple[bytes, str]] | None = 
                   " Open Settings to add a free Gemini key or start Ollama.")
 
 
+def local_first() -> bool:
+    """True when answers will come from Ollama on this laptop (slower, smaller model)."""
+    s = config.load()
+    if s.get("offline_only"):
+        return True
+    for name in s.get("brain_order") or ["gemini", "ollama", "openrouter"]:
+        if name == "gemini" and (s.get("gemini_key") or "").strip():
+            return False
+        if name == "openrouter" and (s.get("openrouter_key") or "").strip():
+            return False
+        if name == "ollama":
+            return True
+    return True
+
+
 def read_image(data: bytes, name: str = "image.jpg", transcribe: bool = False) -> str:
     """Describe or transcribe a photo, slide or scanned page for the course library."""
     if transcribe:
@@ -284,12 +299,21 @@ def _ollama(s, prompt, system, images, web, as_json, history, temperature) -> di
     if images:
         user["images"] = [base64.b64encode(d).decode() for d, _ in images]
     msgs.append(user)
-    body = {"model": model, "messages": msgs, "stream": False, "options": {"num_ctx": 16384}}
+    body = {"model": model, "messages": msgs, "stream": False, "keep_alive": "30m",
+            "options": {"num_ctx": 8192, "num_predict": 1800}}
     if temperature is not None:
         body["options"]["temperature"] = temperature
     if as_json:
         body["format"] = "json"
-    r = requests.post(f"{host}/api/chat", json=body, timeout=600)
+    r = None
+    for _attempt in range(2):
+        try:
+            r = requests.post(f"{host}/api/chat", json=body, timeout=300)
+        except requests.Timeout:
+            raise NoBrain("the model on this laptop took too long (try a smaller request, or add a free Gemini key)") from None
+        if r.status_code == 200:
+            break
+        time.sleep(2)               # Ollama hiccup (e.g. still loading the model): try once more
     if r.status_code != 200:
         raise NoBrain(f"Ollama error: {r.text[:160]}")
     text = (r.json().get("message") or {}).get("content", "").strip()
@@ -334,7 +358,7 @@ def _with_web(prompt: str) -> tuple[str, list[dict]]:
     from . import web as webmod
     query = prompt.split("QUESTION:", 1)[-1].strip().splitlines()[0][:200] if "QUESTION:" in prompt else prompt[:200]
     try:
-        pages = webmod.research(query)
+        pages = webmod.research(query, pages=2, chars_each=1500)
     except Exception:  # noqa: BLE001
         pages = []
     if not pages:

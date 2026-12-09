@@ -68,6 +68,7 @@ def test_chunking_overlaps_and_covers_everything():
 
 
 def test_chat_cites_course_and_saves(fake_brain):
+    config.save({"gemini_key": "k"})                 # a cloud brain: the natural-voice rewrite runs
     cid = make_course()
     library.add_file(cid, "week3.txt", STATS.encode(), background=False)
     r = study.chat(cid, "What is a Type I error?", web=True)
@@ -108,6 +109,23 @@ def test_quiz_flow_and_progress(fake_brain):
     assert {t["topic"] for t in p["topics"]} == {"Hypothesis tests", "p-values"}
     h = study.home()
     assert any("exam in 5 days" in t["text"] for t in h["today"])
+
+
+def test_local_brain_is_lighter(fake_brain):
+    config.save({"gemini_key": ""})                  # Ollama only
+    assert brain.local_first()
+    cid = make_course()
+    library.add_file(cid, "week3.txt", STATS.encode(), background=False)
+    r = study.chat(cid, "What is a Type I error?")
+    assert not r["text"].startswith("Rewritten")    # rewrite skipped to stay quick
+    qz = study.make_quiz(cid, count=7)
+    assert 1 <= len(qz["questions"]) <= 7
+    assert all(len(c["prompt"]) < 12000 for c in fake_brain.calls)
+
+
+def test_made_up_citations_are_removed():
+    t = "Fact [S1]. Other [S7]. Web [W1] and [W3]."
+    assert study.clean_cites(t, 2, 1) == "Fact [S1]. Other. Web [W1] and."
 
 
 def test_option_matching_variants():

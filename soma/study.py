@@ -21,6 +21,8 @@ def course(cid: int) -> dict:
 
 
 def _context(passages: list[dict], max_words: int = 3500) -> str:
+    if brain.local_first():
+        max_words = min(max_words, 1400)      # small laptop models are slow and lose track with long prompts
     out, n = [], 0
     for i, p in enumerate(passages, 1):
         words = len(p["text"].split())
@@ -30,6 +32,17 @@ def _context(passages: list[dict], max_words: int = 3500) -> str:
         where = f"{p['file']}" + (f", {p['page']}" if p.get("page") else "")
         out.append(f"[S{i}] ({where})\n{p['text']}")
     return "\n\n".join(out)
+
+
+def clean_cites(text: str, n_course: int, n_web: int) -> str:
+    """Drop [S9]/[W9] tags that point at sources the answer was never given."""
+    text = re.sub(r"\s?\[S(\d+)\]", lambda m: m.group(0) if 0 < int(m.group(1)) <= n_course else "", text)
+    return re.sub(r"\s?\[W(\d+)\]", lambda m: m.group(0) if 0 < int(m.group(1)) <= n_web else "", text)
+
+
+def _used(passages: list[dict]) -> int:
+    """How many passages actually fit into the prompt."""
+    return _context(passages).count("[S")
 
 
 def _sources(text: str, passages: list[dict], web_sources: list[dict]) -> list[dict]:
@@ -74,10 +87,11 @@ def chat(cid: int, text: str, web: bool = False, images: list[tuple[bytes, str]]
     else:
         prompt += "(No course materials uploaded yet.)\n\n"
     prompt += "QUESTION: " + text
-    out = brain.ask(prompt, system=system, images=images, web=web, history=history)
-    answer = out["text"]
-    if config.get("humanize") and len(answer) > 200:
-        answer = humanize(answer)
+    local = brain.local_first()
+    out = brain.ask(prompt, system=system, images=images, web=web, history=history[-4:] if local else history)
+    answer = clean_cites(out["text"], _used(passages), len(out.get("sources", [])))
+    if config.get("humanize") and len(answer) > 200 and not local:
+        answer = humanize(answer)       # on a slow laptop model, chat skips the rewrite to stay quick
     srcs = _sources(answer, passages, out.get("sources", []))
     db.run("INSERT INTO messages(course_id,role,text,created,thread) VALUES(?,?,?,?,?)",
            (cid, "user", text + (" [photo attached]" if images else ""), db.now(), thread))
@@ -123,7 +137,7 @@ def answer_question(cid: int, question: str, use_web: bool = True, images: list[
     prompt = ("COURSE PASSAGES:\n" + _context(passages) + "\n\n" if passages else "(No matching course passages.)\n\n")
     prompt += "QUESTION: " + question
     out = brain.ask(prompt, system=system, images=images, web=use_web, temperature=0.3)
-    raw = out["text"]
+    raw = clean_cites(out["text"], _used(passages), len(out.get("sources", [])))
     final = humanize(raw, voice) if config.get("humanize") else raw
     srcs = _sources(final + raw, passages, out.get("sources", []))
     db.run("INSERT INTO messages(course_id,role,text,created,thread) VALUES(?,?,?,?,?)",
@@ -183,6 +197,9 @@ def make_quiz(cid: int, topic: str = "", count: int = 10, types: list[str] | Non
     if not passages:
         raise ValueError("Upload some course materials first (or the files are still being read).")
     mix = ", ".join(QTYPES[t] for t in types)
+    if brain.local_first():
+        qs = _quiz_batches(c, topic, count, mix, difficulty, passages)
+        return _save_quiz(cid, topic, count, types, difficulty, file_ids, qs, passages)
     system = ("You write excellent university exam practice questions. Use ONLY the course passages given. "
               "Each question must be answerable from them, test understanding (not trivia), and have one clearly "
               "correct answer. For multiple choice, make the wrong options plausible. " + SAFETY)
@@ -196,6 +213,44 @@ def make_quiz(cid: int, topic: str = "", count: int = 10, types: list[str] | Non
     out = brain.ask(prompt, system=system, as_json=True, temperature=0.6)
     data = out.get("data")
     qs = data.get("questions") if isinstance(data, dict) else data
+    return _save_quiz(cid, topic, count, types, difficulty, file_ids, qs, passages)
+
+
+QUIZ_SYSTEM = ("You write excellent university exam practice questions. Use ONLY the course passages given. "
+               "Each question must be answerable from them and have one clearly correct answer. " + SAFETY)
+QUIZ_FORMAT = ('Reply with JSON only: {"questions": [{"type": "mcq"|"tf"|"short", "question": "...", '
+               '"options": ["...", "...", "...", "..."], "answer": "exact text of the correct option", '
+               '"explanation": "why, in one sentence", "topic": "2-4 word topic", "source": "S1"}]}')
+
+
+def _quiz_batches(c, topic, count, mix, difficulty, passages) -> list[dict]:
+    """Small laptop models do better writing 3 questions at a time from a few passages."""
+    out, tries, i = [], 0, 0
+    while len(out) < count and tries < count // 3 + 3:
+        tries += 1
+        n = min(3, count - len(out))
+        chunk_p = passages[i:i + 4] or passages[:4]
+        i = (i + 4) % max(1, len(passages))
+        prompt = (f"COURSE: {c['name']}\n" + (f"FOCUS AREA: {topic}\n" if topic.strip() else "") +
+                  f"Write exactly {n} {difficulty} questions ({mix}).\n\nCOURSE PASSAGES:\n" + _context(chunk_p, 900) +
+                  "\n\n" + QUIZ_FORMAT)
+        try:
+            data = brain.ask(prompt, system=QUIZ_SYSTEM, as_json=True, temperature=0.5).get("data")
+        except (brain.NoBrain, ValueError):
+            if out:
+                break
+            continue
+        got = data.get("questions") if isinstance(data, dict) else data
+        if isinstance(got, dict):
+            got = [got]
+        for q in got or []:
+            if isinstance(q, dict) and q.get("question") and q["question"] not in {x.get("question") for x in out}:
+                q["source"] = ""          # sources inside a batch don't map to the full list
+                out.append(q)
+    return out[:count]
+
+
+def _save_quiz(cid, topic, count, types, difficulty, file_ids, qs, passages) -> dict:
     if not isinstance(qs, list) or not qs:
         raise ValueError("The AI didn't return any questions. Try again.")
     clean = []

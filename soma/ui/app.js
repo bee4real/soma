@@ -298,7 +298,7 @@ async function toolChat() {
     list.push({ role: "user", text: body.text + (state.pendingImages.length ? " [photo attached]" : "") });
     q.value = ""; q.style.height = "auto"; state.pendingImages = []; addImgs([]);
     draw(list);
-    msgs.insertAdjacentHTML("beforeend", `<div class="msg assistant" id="thinking"><div class="bubble">${spinner(body.web ? "Reading your notes and searching the web" : "Reading your notes")}</div></div>`);
+    msgs.insertAdjacentHTML("beforeend", `<div class="msg assistant" id="thinking"><div class="bubble">${spinner(state.settings?.local_first ? "Thinking on this laptop (add a free Gemini key in Settings for faster answers)" : body.web ? "Reading your notes and searching the web" : "Reading your notes")}</div></div>`);
     msgs.scrollTop = msgs.scrollHeight;
     try {
       const r = await api(`/api/courses/${c.id}/chat`, body);
@@ -474,7 +474,7 @@ async function toolQuiz() {
   wireChecks($("#qFiles")); wireChecks($("#qTypes"));
   $("#qGo").onclick = async () => {
     const types = $$("#qTypes input:checked").map(i => i.value);
-    $("#qGo").disabled = true; $("#qGo").innerHTML = spinner("Writing your questions");
+    $("#qGo").disabled = true; $("#qGo").innerHTML = spinner(state.settings?.local_first ? "Writing questions on this laptop, this can take a few minutes" : "Writing your questions");
     try { const quiz = await api(`/api/courses/${c.id}/quiz`, { topic: $("#qTopic").value, count: +$("#qCount").value, types, difficulty: $("#qDiff").value, file_ids: checked($("#qFiles")) }); runQuiz(quiz); }
     catch (e) { fail(e); $("#qGo").disabled = false; $("#qGo").textContent = "Start quiz"; }
   };
