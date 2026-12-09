@@ -125,6 +125,8 @@ def research(query: str, pages: int = 3, chars_each: int = 4000) -> list[dict]:
         return {"title": res["title"] or title, "url": res["url"], "text": text} if text.strip() else None
 
     results = search(query, 6)[:pages + 1]
+    if not results:
+        return []
     with ThreadPoolExecutor(max_workers=max(1, len(results))) as pool:   # read the pages at the same time
         got = [x for x in pool.map(read, results) if x]
     return got[:pages]
